@@ -52,6 +52,7 @@ input,textarea,select{font:inherit;color:inherit}
 .sec{font-size:22px;margin:18px 2px 8px}
 .sechd{display:flex;align-items:center;justify-content:space-between}
 .empty{color:var(--muted);font-size:15px;padding:10px 2px}
+.bigbtn{margin-top:12px}
 .bigbtn,.primary{width:100%;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:15px;font-weight:600;font-size:17px;text-align:center}
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;font-weight:500}
 .danger{color:var(--bad)}
@@ -669,7 +670,7 @@ function tabProf() {
 }
 function renderMain() {
   const heads = {
-    workout:'<h1>Training</h1>', hist:'<h1>Verlauf</h1>',
+    workout:'<h1>Gym Log</h1>', hist:'<h1>Verlauf</h1>',
     ex:'<h1>Übungen</h1><button class="tx" type="button" data-a="newex">+ Neu</button>', prof:'<h1>Profil</h1>'
   };
   $('mhead').innerHTML = heads[ui.tab];
