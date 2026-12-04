@@ -352,7 +352,7 @@ const emptySet = () => ({t:'N', w:null, r:null, d:null, k:null, done:false});
 
 function seed() {
   if (state.seeded || state.templates.length) { state.seeded = true; return; }
-  const mk = (id, name, list) => ({id, name, folder:'Mein Plan', items:list.map(([n, cnt, note]) => ({id:uid(), ex:idByName(n), note, rest:null, ss:0, sets:Array.from({length:cnt}, emptySet)}))});
+  const mk = (id, name, list) => ({id, name, folder:'Calisthenics', items:list.map(([n, cnt, note]) => ({id:uid(), ex:idByName(n), note, rest:null, ss:0, sets:Array.from({length:cnt}, emptySet)}))});
   state.templates.push(mk('tpl-a', 'Training A', [['Liegestütze',4,'Ziel: 4 × 8–15'],['Bulgarian Split Squats',4,'Ziel: 4 × 8–12 pro Bein'],['Klimmzüge',4,'Ziel: 4 × 5–8'],['Pike Push-ups',3,'Ziel: 3 × 8–10'],['Plank',3,'Ziel: 3 × 45 Sek.']]));
   state.templates.push(mk('tpl-b', 'Training B', [['Dips',4,'Ziel: 4 × 8–12'],['Ausfallschritte rückwärts',4,'Ziel: 4 × 12 pro Bein'],['Chin-ups',4,'Ziel: 4 × 5–8'],['Einbeiniges Glute Bridge',3,'Ziel: 3 × 12 pro Bein'],['Hanging Leg Raises',3,'Ziel: 3 × 8–12']]));
   state.seeded = true;
@@ -736,7 +736,7 @@ function editorHTML(s) {
   h += '</div>';
   if (mode === 'tpl') h += `<label class="lbl" for="wname">Name des Templates</label><input class="field namefld" id="wname" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="z. B. Push Day oder Ganzkörper" autocomplete="off" aria-required="true">`;
   else h += `<input class="title" id="wname" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="Name" aria-label="Name">`;
-  if (mode === 'tpl') h += `<label class="lbl" for="wfolder">Ordner (optional)</label><input class="field" id="wfolder" type="text" data-f="wfolder" value="${esc(wk.folder || '')}" placeholder="z. B. Mein Plan">`;
+  if (mode === 'tpl') h += `<label class="lbl" for="wfolder">Ordner (optional)</label><input class="field" id="wfolder" type="text" data-f="wfolder" value="${esc(wk.folder || '')}" placeholder="z. B. Calisthenics">`;
   if (mode === 'edit') h += `<div class="two"><div><label class="lbl" for="wdate">Beginn</label><input class="field" id="wdate" type="datetime-local" data-f="wdate" value="${esc(toLocalInput(wk.start))}"></div><div><label class="lbl" for="wdur">Dauer (Min.)</label><input class="field" id="wdur" type="text" inputmode="numeric" data-f="wdur" value="${Math.round((wk.dur || 0) / 60)}"></div></div>`;
   if (mode !== 'tpl') h += `<input class="inote" type="text" data-f="wnote" value="${esc(wk.note || '')}" placeholder="Notiz zum Training" aria-label="Notiz zum Training">`;
   if (mode !== 'tpl') h += '<div class="totals" id="totals"></div>';
