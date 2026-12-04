@@ -1,6 +1,6 @@
 {
-  "name": "Strength Log",
-  "short_name": "Strength Log",
+  "name": "Gym Log",
+  "short_name": "Gym Log",
   "description": "Workout-Tracker mit Templates, Verlauf und Rekorden",
   "lang": "de",
   "start_url": "./",
