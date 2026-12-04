@@ -118,6 +118,7 @@ input,textarea,select{font:inherit;color:inherit}
 .elapsed{font-variant-numeric:tabular-nums}
 .fin{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:9px 16px;font-weight:600}
 .title{width:100%;font-family:var(--font-d);font-size:28px;font-weight:700;background:transparent;border:0;border-bottom:1px solid var(--line);padding:6px 0;margin-bottom:8px}
+.namefld{font-size:18px;font-weight:600;border:2px solid var(--accent);margin-bottom:12px}
 .field{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lbl{font-size:13px;color:var(--muted);margin:0 2px 2px;display:block}
@@ -726,7 +727,9 @@ function editorHTML(s) {
   let h = '<div class="sw"><div class="shead">';
   if (mode === 'live') h += '<button class="ib" type="button" data-a="min" aria-label="Minimieren">⌄</button><div class="et elapsed" id="elapsed">0:00</div><button class="fin" type="button" data-a="finish">Beenden</button>';
   else h += `<button class="tx" type="button" data-a="back">Abbrechen</button><div class="et">${mode === 'edit' ? 'Bearbeiten' : 'Template'}</div><button class="fin" type="button" data-a="savedit">Speichern</button>`;
-  h += `</div><input class="title" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="Name" aria-label="Name">`;
+  h += '</div>';
+  if (mode === 'tpl') h += `<label class="lbl" for="wname">Name des Templates</label><input class="field namefld" id="wname" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="z. B. Push Day oder Ganzkörper" autocomplete="off" aria-required="true">`;
+  else h += `<input class="title" id="wname" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="Name" aria-label="Name">`;
   if (mode === 'tpl') h += `<label class="lbl" for="wfolder">Ordner (optional)</label><input class="field" id="wfolder" type="text" data-f="wfolder" value="${esc(wk.folder || '')}" placeholder="z. B. Mein Plan">`;
   if (mode === 'edit') h += `<div class="two"><div><label class="lbl" for="wdate">Beginn</label><input class="field" id="wdate" type="datetime-local" data-f="wdate" value="${esc(toLocalInput(wk.start))}"></div><div><label class="lbl" for="wdur">Dauer (Min.)</label><input class="field" id="wdur" type="text" inputmode="numeric" data-f="wdur" value="${Math.round((wk.dur || 0) / 60)}"></div></div>`;
   if (mode !== 'tpl') h += `<input class="inote" type="text" data-f="wnote" value="${esc(wk.note || '')}" placeholder="Notiz zum Training" aria-label="Notiz zum Training">`;
@@ -829,6 +832,7 @@ function renderScreen() {
   const keep = ui.lastScr === s ? el.scrollTop : 0;
   el.innerHTML = ({editor:editorHTML, hist:histHTML, ex:exDetailHTML, meas:measHTML, sum:sumHTML})[s.t](s);
   el.scrollTop = keep; ui.lastScr = s;
+  const nf = el.querySelector('input.namefld'); if (nf && !nf.value && !s.focused) { s.focused = true; try { nf.focus(); } catch (e) {} }
   updateTotals(); tickAll();
 }
 function render() { renderMain(); renderScreen(); renderSheet(); }
@@ -971,8 +975,9 @@ function workoutToTemplate(w) { return {id:uid(), name:w.name, folder:'', items:
 function saveEditor() {
   const s = curScr(), wk = s.wk;
   if (s.mode === 'tpl') {
+    if (!wk.name.trim()) { toast('Gib dem Template einen Namen.'); const nf = $('wname'); if (nf) { nf.focus(); nf.scrollIntoView({block:'center'}); } return; }
     if (!wk.items.length) { toast('Füge mindestens eine Übung hinzu.'); return; }
-    wk.name = wk.name.trim() || 'Template';
+    wk.name = wk.name.trim();
     const i = state.templates.findIndex(t => t.id === wk.id);
     const t = {id:wk.id, name:wk.name, folder:(wk.folder || '').trim(), items:wk.items};
     if (i >= 0) state.templates[i] = t; else state.templates.push(t);
@@ -1070,7 +1075,7 @@ const A = {
   tab(d) { ui.tab = d.t; render(); window.scrollTo(0, 0); },
   startempty() { startWorkout(null, []); },
   starttpl(d) { const t = state.templates.find(x => x.id === d.id); if (t) startWorkout(t.name, t.items); },
-  newtpl() { openEditor('tpl', {id:uid(), name:'Neues Template', folder:'', items:[]}); },
+  newtpl() { openEditor('tpl', {id:uid(), name:'', folder:'', items:[]}); },
   tmenu(d) { setSheet({t:'tmenu', id:d.id}); },
   tedit() { const t = state.templates.find(x => x.id === ui.sheet.id); ui.sheet = null; if (t) openEditor('tpl', {id:t.id, name:t.name, folder:t.folder || '', items:cloneItems(t.items, true)}); },
   tdup() { const t = state.templates.find(x => x.id === ui.sheet.id); ui.sheet = null; if (t) { state.templates.push({id:uid(), name:t.name + ' (Kopie)', folder:t.folder || '', items:cloneItems(t.items, true)}); save(); } render(); },
