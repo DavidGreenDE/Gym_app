@@ -191,7 +191,7 @@ textarea.ta{width:100%;min-height:150px;background:var(--surface2);border:1px so
 .rtab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 .rtab td{padding:5px 2px;border-bottom:1px solid var(--line)}.rtab td:last-child{text-align:right}
 
-#mini{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:12;padding:0 14px}
+#mini{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:12;padding:0 14px}
 #mini button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:600px;margin:0 auto;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:12px 14px;font-weight:600}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
 #tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;font-size:11px;font-weight:600;color:var(--muted)}
@@ -678,6 +678,7 @@ function renderMain() {
   $('tabs').innerHTML = tabsHTML();
   const m = $('mini'), a = state.active;
   m.hidden = !(a && !ui.stack.length);
+  if (!m.hidden) m.style.bottom = ($('tabs').offsetHeight + 12) + 'px';
   if (!m.hidden) m.innerHTML = `<button type="button" data-a="resume"><span>${esc(a.name)}</span><span id="minie">${clock((Date.now() - Date.parse(a.start)) / 1000)}</span></button>`;
 }
 
