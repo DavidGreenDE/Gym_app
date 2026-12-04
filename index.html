@@ -307,6 +307,10 @@ Dead Hang|Sonstige|dur
 Handstand|Sonstige|dur
 Front Lever|Sonstige|dur`;
 const LIB = LIBSRC.trim().split('\n').map((l, i) => { const p = l.split('|'); return {id:'x' + i, name:p[0], cat:p[1], type:p[2]}; });
+const PPS = ['Push','Pull','Beine','Core','Sonstiges'];
+const PP_CAT = {Brust:'Push', Schultern:'Push', Trizeps:'Push', Rücken:'Pull', Bizeps:'Pull', Beine:'Beine', Gesäß:'Beine', Bauch:'Core'};
+const PP_OVER = {'Reverse Fly':'Pull', 'Shrugs':'Pull', 'Face Pulls':'Pull', 'Muscle-ups':'Pull', 'Dead Hang':'Pull', 'Front Lever':'Pull', 'Handstand':'Push'};
+const ppOf = e => PP_OVER[e.name] || PP_CAT[e.cat] || 'Sonstiges';
 const MEAS = [
   {k:'weight', n:'Körpergewicht', u:'w'}, {k:'bf', n:'Körperfett', u:'%'}, {k:'chest', n:'Brust', u:'cm'},
   {k:'waist', n:'Taille', u:'cm'}, {k:'hip', n:'Hüfte', u:'cm'}, {k:'shoulder', n:'Schultern', u:'cm'},
@@ -322,7 +326,7 @@ const ICON = {
 /* ---------- Zustand ---------- */
 const blank = () => ({v:2, seeded:false, custom:[], templates:[], workouts:[], active:null, measures:[], exNotes:{}, del:{}, settings:{unit:'kg', rest:90, goal:3}});
 let state = blank();
-const ui = {tab:'workout', stack:[], sheet:null, hmode:'list', cal:new Date(), exq:'', exc:'', lastScr:null};
+const ui = {tab:'workout', stack:[], sheet:null, hmode:'list', cal:new Date(), exq:'', exc:'', exp:'', lastScr:null};
 let rest = null, restFlash = 0, exMap = null, saveTimer = 0, cloud = null;
 
 function norm(d) {
@@ -613,19 +617,21 @@ function tabHist() {
 }
 function exListHTML() {
   const q = ui.exq.trim().toLowerCase();
-  const list = allEx().filter(e => (!ui.exc || e.cat === ui.exc) && (!q || e.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const list = allEx().filter(e => (!ui.exp || ppOf(e) === ui.exp) && (!ui.exc || e.cat === ui.exc) && (!q || e.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   if (!list.length) return '<p class="empty">Keine Übung gefunden.</p>';
   return `<div class="exlist">${list.map(e => {
     const h = exHistory(e.id)[0];
     const b = h ? setStr(bestSet({sets:h.sets}, e.type) || {}, e.type, true) : '';
-    return `<button class="exrow" type="button" data-a="exopen" data-id="${esc(e.id)}"><span><span class="n">${esc(e.name)}</span><br><span class="m">${esc(e.cat)}${e.id[0] === 'c' ? ' · eigene' : ''}</span></span><span class="b">${esc(b)}</span></button>`;
+    return `<button class="exrow" type="button" data-a="exopen" data-id="${esc(e.id)}"><span><span class="n">${esc(e.name)}</span><br><span class="m">${esc(e.cat)} · ${ppOf(e)}${e.id[0] === 'c' ? ' · eigene' : ''}</span></span><span class="b">${esc(b)}</span></button>`;
   }).join('')}</div>`;
 }
-function catChips(sel, act) {
-  return `<div class="chips"><button class="chip" type="button" data-a="${act}" data-c="" aria-pressed="${!sel}">Alle</button>${CATS.map(c => `<button class="chip" type="button" data-a="${act}" data-c="${esc(c)}" aria-pressed="${sel === c}">${esc(c)}</button>`).join('')}</div>`;
+function chipRow(list, sel, act) {
+  return `<div class="chips"><button class="chip" type="button" data-a="${act}" data-c="" aria-pressed="${!sel}">Alle</button>${list.map(c => `<button class="chip" type="button" data-a="${act}" data-c="${esc(c)}" aria-pressed="${sel === c}">${esc(c)}</button>`).join('')}</div>`;
 }
+const catChips = (sel, act) => chipRow(CATS, sel, act);
+const ppChips = (sel, act) => chipRow(PPS, sel, act);
 function tabEx() {
-  return `<input class="search" type="search" placeholder="Übung suchen" data-f="exq" value="${esc(ui.exq)}" aria-label="Übung suchen">${catChips(ui.exc, 'excat')}<div id="exlist">${exListHTML()}</div>`;
+  return `<input class="search" type="search" placeholder="Übung suchen" data-f="exq" value="${esc(ui.exq)}" aria-label="Übung suchen">${ppChips(ui.exp, 'exp')}${catChips(ui.exc, 'excat')}<div id="exlist">${exListHTML()}</div>`;
 }
 function weeklyCounts() {
   const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getTime(); };
@@ -840,7 +846,7 @@ function render() { renderMain(); renderScreen(); renderSheet(); }
 /* ---------- Sheets ---------- */
 function pickerList(sh) {
   const q = (sh.q || '').trim().toLowerCase();
-  const list = allEx().filter(e => (!sh.cat || e.cat === sh.cat) && (!q || e.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const list = allEx().filter(e => (!sh.pp || ppOf(e) === sh.pp) && (!sh.cat || e.cat === sh.cat) && (!q || e.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   if (!list.length) return '<p class="empty">Keine Übung gefunden.</p>';
   return list.map(e => `<button class="prow${sh.sel.includes(e.id) ? ' on' : ''}" type="button" data-a="ptoggle" data-id="${esc(e.id)}"><span class="bx"></span><span class="pn">${esc(e.name)}</span><span class="pc">${esc(e.cat)}</span></button>`).join('');
 }
@@ -849,7 +855,7 @@ function sheetHTML(sh) {
   const s = curScr();
   switch (sh.t) {
     case 'picker':
-      return `<h3>${sh.mode === 'replace' ? 'Übung ersetzen' : 'Übung hinzufügen'}</h3><input class="search" type="search" data-f="pq" value="${esc(sh.q)}" placeholder="Übung suchen" aria-label="Übung suchen" style="margin-bottom:6px">${catChips(sh.cat, 'pcat')}<div id="plist">${pickerList(sh)}</div><div class="sfoot"><button class="ghost" type="button" data-a="pnew">Neue Übung anlegen</button>${sh.mode === 'replace' ? '' : `<button class="primary" id="pok" type="button" data-a="pok">Hinzufügen (${sh.sel.length})</button>`}</div>`;
+      return `<h3>${sh.mode === 'replace' ? 'Übung ersetzen' : 'Übung hinzufügen'}</h3><input class="search" type="search" data-f="pq" value="${esc(sh.q)}" placeholder="Übung suchen" aria-label="Übung suchen" style="margin-bottom:6px">${ppChips(sh.pp, 'ppp')}${catChips(sh.cat, 'pcat')}<div id="plist">${pickerList(sh)}</div><div class="sfoot"><button class="ghost" type="button" data-a="pnew">Neue Übung anlegen</button>${sh.mode === 'replace' ? '' : `<button class="primary" id="pok" type="button" data-a="pok">Hinzufügen (${sh.sel.length})</button>`}</div>`;
     case 'newex':
       return `<h3>${sh.edit ? 'Übung bearbeiten' : 'Neue Übung'}</h3><label class="lbl" for="nxname">Name</label><input class="field" id="nxname" type="text" data-f="sh" data-k="name" value="${esc(sh.name)}" placeholder="z. B. Ring Dips"><label class="lbl" for="nxcat">Muskelgruppe</label><select class="field" id="nxcat" data-f="sh" data-k="cat">${CATS.map(c => `<option${c === sh.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><label class="lbl" for="nxtype">Art</label><select class="field" id="nxtype" data-f="sh" data-k="type"${sh.edit ? ' disabled' : ''}>${Object.keys(TYPES).map(k => `<option value="${k}"${k === sh.type ? ' selected' : ''}>${esc(TYPES[k])}</option>`).join('')}</select><div class="sfoot"><button class="primary" type="button" data-a="nxsave">Speichern</button><button class="ghost" type="button" data-a="closesheet">Abbrechen</button></div>`;
     case 'imenu': {
@@ -1125,6 +1131,8 @@ const A = {
   extab(d) { curScr().tab = d.t; renderScreen(); },
   exmet(d) { curScr().met = d.m; renderScreen(); },
   excat(d) { ui.exc = d.c; renderMain(); },
+  exp(d) { ui.exp = d.c; renderMain(); },
+  ppp(d) { ui.sheet.pp = d.c; renderSheet(); },
   imenu(d) { setSheet({t:'imenu', i:+d.i}); },
   inote() { const it = curScr().wk.items[ui.sheet.i]; it.note = it.note == null ? '' : null; ui.sheet = null; persist(); render(); },
   irest() { setSheet({t:'restsel', i:ui.sheet.i}); },
