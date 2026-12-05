@@ -125,6 +125,9 @@ input,textarea,select{font:inherit;color:inherit}
 .setrow>span:first-child{font-weight:500}
 .setrow .chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0;padding:0;overflow:visible}
 .setrow .chip{text-align:center;padding:9px 0}
+.setrow>span:first-child b{float:right;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.setrow input[type=range]{width:100%;margin:6px 0;accent-color:var(--accent);height:28px}
+.setrow input[type=range]:disabled{opacity:.4}
 .setrow select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 
 /* Vollbild-Ansichten */
@@ -351,7 +354,7 @@ const ICON = {
 };
 
 /* ---------- Zustand ---------- */
-const blank = () => ({v:2, seeded:false, custom:[], templates:[], workouts:[], active:null, measures:[], exNotes:{}, del:{}, settings:{unit:'kg', rest:90, goal:3}});
+const blank = () => ({v:2, seeded:false, custom:[], templates:[], workouts:[], active:null, measures:[], exNotes:{}, del:{}, settings:{unit:'kg', rest:90, goal:3, sound:true, vol:40}});
 let state = blank();
 const ui = {tab:'workout', stack:[], sheet:null, hmode:'list', cal:new Date(), exq:'', exc:'', exp:'', lastScr:null};
 let rest = null, restFlash = 0, exMap = null, saveTimer = 0, cloud = null;
@@ -669,7 +672,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 p';
+const APP_VERSION = '2026-12-06 q';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -689,7 +692,10 @@ function tabProf() {
   h += '<h2 class="sec">Einstellungen</h2><div class="card">';
   h += `<div class="setrow"><span>Einheit</span><div class="chips">${['kg','lb'].map(u => `<button class="chip" type="button" data-a="unit" data-u="${u}" aria-pressed="${S.unit === u}">${u}</button>`).join('')}</div></div>`;
   h += `<div class="setrow"><span>Standard-Pause</span><div class="chips">${[30,60,90,120,180].map(s => `<button class="chip" type="button" data-a="restdef" data-s="${s}" aria-pressed="${S.rest === s}">${s}s</button>`).join('')}</div></div>`;
-  h += `<div class="setrow"><span>Wochenziel</span><div class="chips">${[2,3,4,5,6].map(n => `<button class="chip" type="button" data-a="goal" data-n="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join('')}</div></div></div>`;
+  h += `<div class="setrow"><span>Wochenziel</span><div class="chips">${[2,3,4,5,6].map(n => `<button class="chip" type="button" data-a="goal" data-n="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join('')}</div></div>`;
+  const snd = S.sound !== false, vol = Math.max(0, Math.min(100, Math.round(+S.vol >= 0 ? +S.vol : 40)));
+  h += `<div class="setrow"><span>Ton (Pausenende)</span><div class="chips">${[['1','An'],['0','Aus']].map(([v, l]) => `<button class="chip" type="button" data-a="sound" data-v="${v}" aria-pressed="${snd === (v === '1')}">${l}</button>`).join('')}</div></div>`;
+  h += `<div class="setrow"><span>Lautstärke <b id="volv">${vol}%</b></span><input type="range" min="0" max="100" step="5" value="${vol}" data-f="vol" aria-label="Lautstärke"${snd ? '' : ' disabled'}></div></div>`;
   h += '<h2 class="sec">Daten</h2><div class="actions" style="margin-top:0"><button class="ghost" type="button" data-a="csvexp">CSV exportieren</button><button class="ghost" type="button" data-a="csvimp">CSV importieren</button><button class="ghost" type="button" data-a="jsonexp">Sicherung (JSON)</button><button class="ghost" type="button" data-a="jsonimp">Sicherung laden</button></div>';
   h += '<button class="ghost" type="button" data-a="chkver" style="display:block;width:100%;margin:18px 0 10px">Auf neuste Version prüfen</button>';
   h += '<button class="cancelwk" type="button" data-a="wipe">Alle Daten löschen</button>';
@@ -957,22 +963,25 @@ function platesHTML(sh) {
 /* ---------- Timer ---------- */
 function startRest(sec) { rest = {end:Date.now() + sec * 1000, total:sec}; restFlash = 0; tickAll(); }
 // Leiser Ding-Ton beim Pausenende (HTML-Audio, damit er auch im iOS-Stummmodus nicht komplett wegfällt; Entsperren per erster Berührung).
-let dingEl = null;
-function makeDingUrl() {
+let dingEl = null, dingUrl = null;
+const dingGain = () => Math.max(0, Math.min(100, +state.settings.vol >= 0 ? +state.settings.vol : 40)) / 100 * 2.5;
+// Lautstärke steckt in der Amplitude der Datei (iOS ignoriert audio.volume).
+function makeDingUrl(g) {
   const sr = 22050, n = Math.floor(sr * 0.6), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) { const t = i / sr, env = Math.min(1, t / 0.005) * Math.exp(-t * 7); v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 1175 * t) * env * 9000 + Math.sin(2 * Math.PI * 1760 * t) * env * 3000, true); }
+  for (let i = 0; i < n; i++) { const t = i / sr, env = Math.min(1, t / 0.005) * Math.exp(-t * 7); v.setInt16(44 + i * 2, (Math.sin(2 * Math.PI * 1175 * t) * env * 9000 + Math.sin(2 * Math.PI * 1760 * t) * env * 3000) * g, true); }
   return URL.createObjectURL(new Blob([buf], {type: 'audio/wav'}));
 }
+function buildDing() { if (!dingEl) return; if (dingUrl) URL.revokeObjectURL(dingUrl); dingUrl = makeDingUrl(dingGain()); dingEl.src = dingUrl; }
 function unlockDing() {
-  if (dingEl) return;
-  try { dingEl = new Audio(makeDingUrl()); dingEl.preload = 'auto'; dingEl.volume = 0; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; dingEl.volume = 0.45; }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
+  if (dingEl || state.settings.sound === false) return;
+  try { dingUrl = makeDingUrl(dingGain()); dingEl = new Audio(dingUrl); dingEl.preload = 'auto'; dingEl.volume = 0; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; dingEl.volume = 1; }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
 }
 document.addEventListener('touchend', unlockDing, {once: true, passive: true});
 document.addEventListener('click', unlockDing, {once: true});
-function playDing() { try { if (dingEl) { dingEl.currentTime = 0; dingEl.volume = 0.45; dingEl.play().catch(() => {}); } } catch (e) {} }
+function playDing() { try { if (dingEl && state.settings.sound !== false && !(+state.settings.vol === 0)) { dingEl.currentTime = 0; dingEl.volume = 1; dingEl.play().catch(() => {}); } } catch (e) {} }
 function tickAll() {
   const a = state.active, now = Date.now();
   const e = $('elapsed'); if (e && a) e.textContent = clock((now - Date.parse(a.start)) / 1000);
@@ -1253,6 +1262,7 @@ const A = {
   unit(d) { state.settings.unit = d.u; save(); render(); },
   restdef(d) { state.settings.rest = +d.s; save(); render(); },
   goal(d) { state.settings.goal = +d.n; save(); render(); },
+  sound(d) { state.settings.sound = d.v === '1'; save(); render(); if (state.settings.sound) { if (dingEl) { buildDing(); playDing(); } else unlockDing(); } },
   rm() { setSheet({t:'rm', w:'', r:''}); },
   plates() { setSheet({t:'plates', w:'', bar:U() === 'kg' ? '20' : '45'}); },
   csvexp() { setSheet({t:'text', txt:csvOut()}); },
@@ -1301,6 +1311,7 @@ document.addEventListener('input', e => {
     else if (k === 'k') st.k = v;
     persist(); updateTotals();
   } else if (f === 'wname') { s.wk.name = el.value; persist(); }
+  else if (f === 'vol') { state.settings.vol = +el.value; const l = $('volv'); if (l) l.textContent = el.value + '%'; }
   else if (f === 'wfolder') s.wk.folder = el.value;
   else if (f === 'wnote') { s.wk.note = el.value; persist(); }
   else if (f === 'wdate') { const t = Date.parse(el.value); if (!isNaN(t)) s.wk.start = new Date(t).toISOString(); }
@@ -1316,6 +1327,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset && el.dataset.f === 'sh' && ui.sheet) ui.sheet[el.dataset.k] = el.value;
+  if (el.dataset && el.dataset.f === 'vol') { state.settings.vol = +el.value; save(); if (dingEl) { buildDing(); playDing(); } else unlockDing(); }
 });
 
 loadLocal(); seed(); save(); render(); initCloud();
