@@ -674,7 +674,7 @@ function renderMain() {
     ex:'<h1>Übungen</h1><button class="tx" type="button" data-a="newex">+ Neu</button>', prof:'<h1>Profil</h1>'
   };
   $('mhead').innerHTML = heads[ui.tab];
-  $('mbody').innerHTML = ({workout:tabWorkout, hist:tabHist, ex:tabEx, prof:tabProf})[ui.tab]();
+  keepChips($('mbody'), () => { $('mbody').innerHTML = ({workout:tabWorkout, hist:tabHist, ex:tabEx, prof:tabProf})[ui.tab](); });
   $('tabs').innerHTML = tabsHTML();
   const m = $('mini'), a = state.active;
   m.hidden = !(a && !ui.stack.length);
@@ -900,9 +900,14 @@ function sheetHTML(sh) {
   }
   return '';
 }
+const keepChips = (root, fn) => {
+  const pos = [...root.querySelectorAll('.chips')].map(c => c.scrollLeft);
+  fn();
+  root.querySelectorAll('.chips').forEach((c, i) => { if (pos[i]) c.scrollLeft = pos[i]; });
+};
 function renderSheet() {
   const sh = ui.sheet; $('sheetbg').hidden = !sh;
-  if (sh) $('sheet').innerHTML = sheetHTML(sh);
+  if (sh) keepChips($('sheet'), () => { $('sheet').innerHTML = sheetHTML(sh); });
 }
 const pf = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
 function rmHTML(sh) {
