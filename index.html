@@ -662,6 +662,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
+const APP_VERSION = '2026-12-06 b';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -684,6 +685,7 @@ function tabProf() {
   h += `<div class="setrow"><span>Wochenziel</span><div class="chips">${[2,3,4,5,6].map(n => `<button class="chip" type="button" data-a="goal" data-n="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join('')}</div></div></div>`;
   h += '<h2 class="sec">Daten</h2><div class="actions" style="margin-top:0"><button class="ghost" type="button" data-a="csvexp">CSV exportieren</button><button class="ghost" type="button" data-a="csvimp">CSV importieren</button><button class="ghost" type="button" data-a="jsonexp">Sicherung (JSON)</button><button class="ghost" type="button" data-a="jsonimp">Sicherung laden</button></div>';
   h += '<button class="cancelwk" type="button" data-a="wipe">Alle Daten löschen</button>';
+  h += '<p class="empty" style="font-size:12px;margin:14px 0 0">Version ' + APP_VERSION + '</p>';
   return h;
 }
 function renderMain() {
