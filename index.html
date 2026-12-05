@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 f';
+const APP_VERSION = '2026-12-06 g';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -689,7 +689,8 @@ function tabProf() {
   h += `<div class="setrow"><span>Wochenziel</span><div class="chips">${[2,3,4,5,6].map(n => `<button class="chip" type="button" data-a="goal" data-n="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join('')}</div></div></div>`;
   h += '<h2 class="sec">Daten</h2><div class="actions" style="margin-top:0"><button class="ghost" type="button" data-a="csvexp">CSV exportieren</button><button class="ghost" type="button" data-a="csvimp">CSV importieren</button><button class="ghost" type="button" data-a="jsonexp">Sicherung (JSON)</button><button class="ghost" type="button" data-a="jsonimp">Sicherung laden</button></div>';
   h += '<button class="cancelwk" type="button" data-a="wipe">Alle Daten löschen</button>';
-  h += '<p style="font-size:14px;color:#c4cad4;text-align:center;margin:18px 0 8px">Version ' + APP_VERSION + '</p>';
+  h += '<button class="ghost" type="button" data-a="chkver" style="margin-top:18px">Auf neue Version prüfen</button>';
+  h += '<p style="font-size:14px;color:#c4cad4;text-align:center;margin:12px 0 8px">Version ' + APP_VERSION + '</p>';
   return h;
 }
 function renderMain() {
@@ -1110,6 +1111,18 @@ function importCSV(text) {
 
 /* ---------- Klick-Aktionen ---------- */
 const A = {
+  chkver() {
+    toast('Prüfe …');
+    fetch('index.html', {cache: 'no-store'}).then(r => r.text()).then(t => {
+      const m = /APP_VERSION = '([^']+)'/.exec(t);
+      if (!m) { toast('Prüfung nicht möglich'); return; }
+      if (m[1] === APP_VERSION) { toast('Neueste Version ✓ (' + APP_VERSION + ')'); return; }
+      if (state.active) { toast('Neue Version da – nach dem Training neu öffnen'); return; }
+      toast('Aktualisiere …');
+      const done = () => location.reload();
+      (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve()).then(done, done);
+    }).catch(() => toast('Keine Verbindung'));
+  },
   tab(d) {
     const tabScroll = ui.tabScroll || (ui.tabScroll = {});
     if (d.t === ui.tab) { tabScroll[d.t] = 0; window.scrollTo(0, 0); return; }
