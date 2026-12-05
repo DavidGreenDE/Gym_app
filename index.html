@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 m';
+const APP_VERSION = '2026-12-06 n';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -1276,6 +1276,14 @@ const A = {
 };
 function persist() { const s = curScr(); if (s && s.mode === 'live') save(); }
 
+let swp = null;
+document.addEventListener('touchstart', e => { const t = e.touches[0]; swp = e.touches.length === 1 && t.clientX < 28 ? {x:t.clientX, y:t.clientY} : null; }, {passive:true});
+document.addEventListener('touchend', e => {
+  if (!swp) return; const t = e.changedTouches[0], dx = t.clientX - swp.x, dy = Math.abs(t.clientY - swp.y); swp = null;
+  if (dx < 70 || dy > dx * 0.6) return;
+  if (ui.sheet) { setSheet(null); return; }
+  const s = curScr(); if (s && s.t !== 'sum') pop();
+}, {passive:true});
 document.addEventListener('click', e => {
   if (e.target.id === 'sheetbg') { setSheet(null); return; }
   const b = e.target.closest('[data-a]'); if (!b) return;
