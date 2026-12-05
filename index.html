@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 e';
+const APP_VERSION = '2026-12-06 f';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -1110,7 +1110,11 @@ function importCSV(text) {
 
 /* ---------- Klick-Aktionen ---------- */
 const A = {
-  tab(d) { ui.tab = d.t; render(); window.scrollTo(0, 0); },
+  tab(d) {
+    const tabScroll = ui.tabScroll || (ui.tabScroll = {});
+    if (d.t === ui.tab) { tabScroll[d.t] = 0; window.scrollTo(0, 0); return; }
+    tabScroll[ui.tab] = window.scrollY; ui.tab = d.t; render(); window.scrollTo(0, tabScroll[d.t] || 0);
+  },
   startempty() { startWorkout(null, []); },
   starttpl(d) { const t = state.templates.find(x => x.id === d.id); if (t) startWorkout(t.name, t.items); },
   newtpl() { openEditor('tpl', {id:uid(), name:'', folder:'', items:[]}); },
