@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 k';
+const APP_VERSION = '2026-12-06 l';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -759,7 +759,7 @@ function itemHTML(s, it, i) {
 function editorHTML(s) {
   const wk = s.wk, mode = s.mode;
   let h = '<div class="sw"><div class="shead">';
-  if (mode === 'live') h += '<button class="ib" type="button" data-a="min" aria-label="Minimieren">⌄</button><div class="et elapsed" id="elapsed">0:00</div><button class="fin" type="button" data-a="finish">Beenden</button>';
+  if (mode === 'live') h += '<button class="ib" type="button" data-a="min" aria-label="Minimieren">⌄</button><div class="et elapsed" id="elapsed">0:00</div><button class="ib" type="button" data-a="lmenu" aria-label="Mehr">⋯</button><button class="fin" type="button" data-a="finish">Beenden</button>';
   else h += `<button class="tx" type="button" data-a="back">Abbrechen</button><div class="et">${mode === 'edit' ? 'Bearbeiten' : 'Template'}</div><button class="fin" type="button" data-a="savedit">Speichern</button>`;
   h += '</div>';
   if (mode === 'tpl') h += `<label class="lbl" for="wname">Name des Templates</label><input class="field namefld" id="wname" type="text" data-f="wname" value="${esc(wk.name)}" placeholder="z. B. Push Day oder Ganzkörper" autocomplete="off" aria-required="true">`;
@@ -855,7 +855,7 @@ function sumHTML(s) {
   let h = '<div class="sw"><div class="hero"><h2>Training abgeschlossen</h2><p class="msg">' + esc(w.name) + '</p></div>';
   h += `<div class="tiles"><div class="tile"><div class="n">${durText(w.dur || 0)}</div><div class="l">Dauer</div></div><div class="tile"><div class="n">${st.vol ? fmtBig(st.vol) : st.reps + ' Wdh.'}</div><div class="l">${st.vol ? 'Volumen' : 'Wiederholungen'}</div></div><div class="tile"><div class="n">${st.sets}</div><div class="l">Sätze</div></div><div class="tile"><div class="n">${(w.prs || []).length}</div><div class="l">Rekorde</div></div></div>`;
   (w.prs || []).forEach(p => { const ex = getEx(p.ex); h += `<div class="trophy"><span>🏆 ${esc(ex.name)} · ${esc((METRICS[ex.type].find(m => m[0] === p.m) || [0, ''])[1])}</span><b>${esc(fmtM(p.m, p.v))}</b></div>`; });
-  h += '<div class="actions"><button class="ghost" type="button" data-a="wtpl2">Als Template</button><button class="ghost" type="button" data-a="hist" data-id="' + esc(w.id) + '">Details</button></div><button class="primary" type="button" data-a="sumdone">Fertig</button></div>';
+  h += '<div class="actions"><button class="ghost" type="button" data-a="wtpl2">Als Template</button><button class="ghost" type="button" data-a="hist" data-id="' + esc(w.id) + '">Details</button></div><button class="primary" type="button" data-a="sumdone">Fertig</button><button class="cancelwk" type="button" data-a="wdel">Training löschen</button></div>';
   return h;
 }
 function renderScreen() {
@@ -909,6 +909,8 @@ function sheetHTML(sh) {
       return `<h3>${esc(sh.title)}</h3><p class="msg">${esc(sh.msg)}</p><div class="sfoot"><button class="${sh.danger ? 'ghost danger' : 'primary'}" type="button" data-a="confirmok">${esc(sh.ok)}</button><button class="ghost" type="button" data-a="closesheet">Abbrechen</button></div>`;
     case 'tmenu':
       return '<h3>Template</h3>' + opts([['tedit', 'Bearbeiten'], ['tdup', 'Duplizieren'], ['tdel', 'Löschen', true]]);
+    case 'lmenu':
+      return '<h3>Training</h3>' + opts([['cancelwk', 'Training abbrechen', true]]);
     case 'wmenu':
       return '<h3>Training</h3>' + opts([['wedit', 'Bearbeiten'], ['wshare', 'Teilen (Text kopieren)'], ['wdel', 'Löschen', true]]);
     case 'text':
@@ -1229,6 +1231,7 @@ const A = {
   rskip() { rest = null; restFlash = 0; tickAll(); },
   sumdone() { ui.stack = []; ui.tab = 'hist'; render(); window.scrollTo(0, 0); },
   wtpl2() { const w = state.workouts.find(x => x.id === curScr().id); if (w) { ui.stack = []; ui.tab = 'workout'; openEditor('tpl', workoutToTemplate(w)); } },
+  lmenu() { setSheet({t:'lmenu'}); },
   wmenu() { setSheet({t:'wmenu'}); },
   wrepeat() { const w = state.workouts.find(x => x.id === curScr().id); if (w) { if (state.active) { toast('Es läuft schon ein Training.'); return; } ui.stack = []; startWorkout(w.name, w.items); } },
   wtpl() { const w = state.workouts.find(x => x.id === curScr().id); if (w) openEditor('tpl', workoutToTemplate(w)); },
