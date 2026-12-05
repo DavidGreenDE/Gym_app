@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Gym Log</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -45,6 +45,9 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+html,body{touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--font-b);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 h1,h2,h3{font-family:var(--font-d);font-weight:700;margin:0;text-wrap:balance}
@@ -223,6 +226,7 @@ textarea.ta{width:100%;min-height:150px;background:var(--surface2);border:1px so
 <div id="toast" role="status" hidden></div>
 
 <script>
+['gesturestart','gesturechange','gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 try { ['400 16px Barlow','500 16px Barlow','600 16px Barlow','600 16px "Barlow Condensed"','700 16px "Barlow Condensed"'].forEach(f => document.fonts.load(f)); } catch (e) {}
 </script>
 <script>
@@ -662,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 c';
+const APP_VERSION = '2026-12-06 d';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
