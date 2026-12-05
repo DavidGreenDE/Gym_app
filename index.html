@@ -81,6 +81,9 @@ input,textarea,select{font:inherit;color:inherit}
 .seg2 button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .mon{font-size:20px;color:var(--muted);margin:16px 2px 6px}
 .hcard{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.hw{position:relative;margin-bottom:10px}
+.hw .hcard{margin-bottom:0;padding-bottom:46px}
+.hdel{position:absolute;right:8px;bottom:8px;width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--bad);background:transparent;border:0;border-radius:10px}
 .hcard .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .hcard .t b{font-family:var(--font-d);font-size:22px}
 .hcard .d{color:var(--muted);font-size:13px}
@@ -614,7 +617,7 @@ function histCard(w) {
     return `<div class="ln"><span>${it.sets.length} × ${esc(getEx(it.ex).name)}</span><span>${b ? esc(setStr(b, ty)) : ''}</span></div>`;
   }).join('');
   const more = w.items.length > 5 ? `<div class="d">+ ${w.items.length - 5} weitere Übungen</div>` : '';
-  return `<button class="hcard" type="button" data-a="hist" data-id="${esc(w.id)}"><div class="t"><b>${esc(w.name)}</b><span class="d">${esc(dShort(w.start))}</span></div><div class="st"><span>${durText(w.dur || 0)}</span><span>${st.vol ? fmtBig(st.vol) : st.reps + ' Wdh.'}</span>${(w.prs || []).length ? `<span class="pr">🏆 ${w.prs.length}</span>` : ''}</div>${lines}${more}</button>`;
+  return `<div class="hw"><button class="hcard" type="button" data-a="hist" data-id="${esc(w.id)}"><div class="t"><b>${esc(w.name)}</b><span class="d">${esc(dShort(w.start))}</span></div><div class="st"><span>${durText(w.dur || 0)}</span><span>${st.vol ? fmtBig(st.vol) : st.reps + ' Wdh.'}</span>${(w.prs || []).length ? `<span class="pr">🏆 ${w.prs.length}</span>` : ''}</div>${lines}${more}</button><button class="hdel" type="button" data-a="hdel" data-id="${esc(w.id)}" aria-label="Training löschen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`;
 }
 function calendarHTML() {
   const d = ui.cal, y = d.getFullYear(), m = d.getMonth();
@@ -666,7 +669,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 o';
+const APP_VERSION = '2026-12-06 p';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -1234,6 +1237,7 @@ const A = {
   wtpl() { const w = state.workouts.find(x => x.id === curScr().id); if (w) openEditor('tpl', workoutToTemplate(w)); },
   wedit() { ui.sheet = null; const w = state.workouts.find(x => x.id === curScr().id); if (w) { const c = JSON.parse(JSON.stringify(w)); c.items.forEach(it => it.sets.forEach(s => { s.done = true; })); openEditor('edit', c); } },
   wshare() { ui.sheet = null; const w = state.workouts.find(x => x.id === curScr().id); if (w) copyText(shareText(w)); },
+  hdel(d) { const id = d.id; setSheet({t:'confirm', title:'Training löschen?', msg:'Das Training wird endgültig entfernt.', ok:'Löschen', danger:true, fn() { state.workouts = state.workouts.filter(x => x.id !== id); state.del[id] = 1; ui.sheet = null; save(); render(); }}); },
   wdel() { const id = curScr().id; setSheet({t:'confirm', title:'Training löschen?', msg:'Das Training wird endgültig entfernt.', ok:'Löschen', danger:true, fn() { state.workouts = state.workouts.filter(x => x.id !== id); state.del[id] = 1; ui.sheet = null; ui.stack.pop(); save(); render(); }}); },
   hmode(d) { ui.hmode = d.m; renderMain(); },
   calprev() { ui.cal = new Date(ui.cal.getFullYear(), ui.cal.getMonth() - 1, 1); renderMain(); },
