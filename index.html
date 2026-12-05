@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 l';
+const APP_VERSION = '2026-12-06 m';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -904,7 +904,7 @@ function sheetHTML(sh) {
     case 'restsel':
       return '<h3>Pausen-Timer</h3>' + opts([['setrest', 'Standard (' + state.settings.rest + 's)', 0, ' data-s="d"'], ['setrest', 'Aus', 0, ' data-s="0"'], ...[30, 45, 60, 90, 120, 180, 240, 300].map(n => ['setrest', n + ' Sekunden', 0, ' data-s="' + n + '"'])]);
     case 'finish':
-      return `<h3>Training beenden</h3><p class="msg">${sh.undone} ${sh.undone === 1 ? 'Satz ist' : 'Sätze sind'} nicht abgehakt${sh.filled ? ', davon ' + sh.filled + ' mit Werten' : ''}.</p><div class="sfoot">${sh.filled ? '<button class="primary" type="button" data-a="finmark">Mit Werten abhaken und beenden</button>' : ''}<button class="${sh.filled ? 'ghost' : 'primary'}" type="button" data-a="findrop">Unfertige Sätze verwerfen und beenden</button><button class="ghost" type="button" data-a="closesheet">Zurück zum Training</button></div>`;
+      return `<h3>Training beenden</h3><p class="msg">${sh.undone ? sh.undone + (sh.undone === 1 ? ' Satz ist' : ' Sätze sind') + ' nicht abgehakt' + (sh.filled ? ', davon ' + sh.filled + ' mit Werten' : '') + '.' : 'Alle Sätze sind abgehakt.'}</p><div class="sfoot">${sh.filled ? '<button class="primary" type="button" data-a="finmark">Mit Werten abhaken und beenden</button>' : ''}<button class="${sh.filled ? 'ghost' : 'primary'}" type="button" data-a="findrop">${sh.undone ? 'Unfertige Sätze verwerfen und beenden' : 'Training beenden'}</button><button class="ghost" type="button" data-a="closesheet">Zurück zum Training</button><button class="ghost danger" type="button" data-a="cancelwk">Training abbrechen</button></div>`;
     case 'confirm':
       return `<h3>${esc(sh.title)}</h3><p class="msg">${esc(sh.msg)}</p><div class="sfoot"><button class="${sh.danger ? 'ghost danger' : 'primary'}" type="button" data-a="confirmok">${esc(sh.ok)}</button><button class="ghost" type="button" data-a="closesheet">Abbrechen</button></div>`;
     case 'tmenu':
@@ -1001,7 +1001,7 @@ function finishFlow() {
   const wk = state.active; let undone = 0, filled = 0, done = 0;
   wk.items.forEach(it => { const ty = getEx(it.ex).type; it.sets.forEach(s => { if (s.done) done++; else { undone++; if (isFilled(s, ty)) filled++; } }); });
   if (done + filled === 0) { setSheet({t:'confirm', title:'Training verwerfen?', msg:'Es wurden noch keine Sätze abgeschlossen.', ok:'Verwerfen', danger:true, fn:discardActive}); return; }
-  if (undone) setSheet({t:'finish', undone, filled}); else doFinish(false);
+  setSheet({t:'finish', undone, filled});
 }
 function doFinish(mark) {
   const wk = state.active;
