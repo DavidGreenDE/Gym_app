@@ -1,8 +1,8 @@
 // Offline-Cache für Gym Log. Bei Änderungen an den Dateien die Versionsnummer erhöhen.
-const CACHE = 'gym-log-v13';
+const CACHE = 'gym-log-v15';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-700.woff2'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -14,6 +14,7 @@ self.addEventListener('fetch', e => {
   const ok = url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!ok) return;
   // Sofort aus dem Cache starten, im Hintergrund aktualisieren; bei neuer Version Seite informieren.
+  let finish; e.waitUntil(new Promise(r => { finish = r; }));
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(req);
     const net = fetch(req, {cache: 'no-cache'}).then(async res => {
@@ -27,6 +28,7 @@ self.addEventListener('fetch', e => {
       }
       return res;
     }).catch(() => hit || c.match('./index.html'));
+    net.finally(finish);
     return hit || net;
-  }));
+  }).catch(err => { finish(); throw err; }));
 });
