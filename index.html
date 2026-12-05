@@ -127,7 +127,8 @@ input,textarea,select{font:inherit;color:inherit}
 .setrow .chip{text-align:center;padding:9px 0}
 .setrow>span:first-child b{float:right;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .setrow input[type=range]{width:100%;margin:6px 0;accent-color:var(--accent);height:28px}
-.setrow input[type=range]:disabled{opacity:.4}
+.setrow input[type=range]:disabled,.setrow .chip:disabled{opacity:.4}
+.setrow .chips .chip{font-size:14px;padding:9px 2px}
 .setrow select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 
 /* Vollbild-Ansichten */
@@ -354,7 +355,7 @@ const ICON = {
 };
 
 /* ---------- Zustand ---------- */
-const blank = () => ({v:2, seeded:false, custom:[], templates:[], workouts:[], active:null, measures:[], exNotes:{}, del:{}, settings:{unit:'kg', rest:90, goal:3, sound:true, vol:40}});
+const blank = () => ({v:2, seeded:false, custom:[], templates:[], workouts:[], active:null, measures:[], exNotes:{}, del:{}, settings:{unit:'kg', rest:90, goal:3, sound:true, vol:40, tone:'ding'}});
 let state = blank();
 const ui = {tab:'workout', stack:[], sheet:null, hmode:'list', cal:new Date(), exq:'', exc:'', exp:'', lastScr:null};
 let rest = null, restFlash = 0, exMap = null, saveTimer = 0, cloud = null;
@@ -672,7 +673,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 q';
+const APP_VERSION = '2026-12-06 r';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -695,6 +696,7 @@ function tabProf() {
   h += `<div class="setrow"><span>Wochenziel</span><div class="chips">${[2,3,4,5,6].map(n => `<button class="chip" type="button" data-a="goal" data-n="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join('')}</div></div>`;
   const snd = S.sound !== false, vol = Math.max(0, Math.min(100, Math.round(+S.vol >= 0 ? +S.vol : 40)));
   h += `<div class="setrow"><span>Ton (Pausenende)</span><div class="chips">${[['1','An'],['0','Aus']].map(([v, l]) => `<button class="chip" type="button" data-a="sound" data-v="${v}" aria-pressed="${snd === (v === '1')}">${l}</button>`).join('')}</div></div>`;
+  h += `<div class="setrow"><span>Tonauswahl</span><div class="chips">${Object.keys(TONES).map(k => `<button class="chip" type="button" data-a="tone" data-v="${k}" aria-pressed="${curTone() === k}"${snd ? '' : ' disabled'}>${TONES[k].n}</button>`).join('')}</div></div>`;
   h += `<div class="setrow"><span>Lautstärke <b id="volv">${vol}%</b></span><input type="range" min="0" max="100" step="5" value="${vol}" data-f="vol" aria-label="Lautstärke"${snd ? '' : ' disabled'}></div></div>`;
   h += '<h2 class="sec">Daten</h2><div class="actions" style="margin-top:0"><button class="ghost" type="button" data-a="csvexp">CSV exportieren</button><button class="ghost" type="button" data-a="csvimp">CSV importieren</button><button class="ghost" type="button" data-a="jsonexp">Sicherung (JSON)</button><button class="ghost" type="button" data-a="jsonimp">Sicherung laden</button></div>';
   h += '<button class="ghost" type="button" data-a="chkver" style="display:block;width:100%;margin:18px 0 10px">Auf neuste Version prüfen</button>';
@@ -964,24 +966,54 @@ function platesHTML(sh) {
 function startRest(sec) { rest = {end:Date.now() + sec * 1000, total:sec}; restFlash = 0; tickAll(); }
 // Leiser Ding-Ton beim Pausenende (HTML-Audio, damit er auch im iOS-Stummmodus nicht komplett wegfällt; Entsperren per erster Berührung).
 let dingEl = null, dingUrl = null;
-const dingGain = () => Math.max(0, Math.min(100, +state.settings.vol >= 0 ? +state.settings.vol : 40)) / 100 * 2.5;
+const TONES = {ding:{n:'Ding'}, type:{n:'Schreibmaschine', f:'sounds/schreibmaschine.wav'}, tri:{n:'Triangel', f:'sounds/triangel.wav'}};
+const curTone = () => TONES[state.settings.tone] ? state.settings.tone : 'ding';
+const dingGain = () => Math.max(0, Math.min(100, +state.settings.vol >= 0 ? +state.settings.vol : 40)) / 100;
+const toneCache = {};
+// Eingebauter Ding-Ton, als Samples erzeugt (Peak ca. 0 dBFS wie die Dateien, die Lautstärke kommt per Gain).
+function synthDing() {
+  const sr = 22050, n = Math.floor(sr * 0.6), d = new Int16Array(n);
+  for (let i = 0; i < n; i++) { const t = i / sr, env = Math.min(1, t / 0.005) * Math.exp(-t * 7); d[i] = (Math.sin(2 * Math.PI * 1175 * t) * env * 9000 + Math.sin(2 * Math.PI * 1760 * t) * env * 3000) * 2.4; }
+  return {sr, d};
+}
+// Liest 16-Bit-Mono-WAV (die Dateien in /sounds).
+function parseWav(buf) {
+  const v = new DataView(buf); let o = 12, sr = 44100, d = null;
+  while (o + 8 <= v.byteLength) {
+    const id = String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3)), sz = v.getUint32(o + 4, true);
+    if (id === 'fmt ') sr = v.getUint32(o + 12, true);
+    else if (id === 'data') { const len = Math.min(sz, v.byteLength - o - 8) >> 1; d = new Int16Array(len); for (let i = 0; i < len; i++) d[i] = v.getInt16(o + 8 + i * 2, true); break; }
+    o += 8 + sz + (sz & 1);
+  }
+  if (!d) throw new Error('wav');
+  return {sr, d};
+}
+async function loadTone(k) {
+  if (toneCache[k]) return toneCache[k];
+  if (k !== 'ding' && TONES[k]) { try { const r = await fetch(TONES[k].f); if (!r.ok) throw new Error('http'); return (toneCache[k] = parseWav(await r.arrayBuffer())); } catch (e) {} }
+  return (toneCache.ding = toneCache.ding || synthDing());
+}
 // Lautstärke steckt in der Amplitude der Datei (iOS ignoriert audio.volume).
-function makeDingUrl(g) {
-  const sr = 22050, n = Math.floor(sr * 0.6), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+function wavUrl(t, g) {
+  const n = t.d.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) { const t = i / sr, env = Math.min(1, t / 0.005) * Math.exp(-t * 7); v.setInt16(44 + i * 2, (Math.sin(2 * Math.PI * 1175 * t) * env * 9000 + Math.sin(2 * Math.PI * 1760 * t) * env * 3000) * g, true); }
+  v.setUint32(24, t.sr, true); v.setUint32(28, t.sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(t.d[i] * g))), true);
   return URL.createObjectURL(new Blob([buf], {type: 'audio/wav'}));
 }
-function buildDing() { if (!dingEl) return; if (dingUrl) URL.revokeObjectURL(dingUrl); dingUrl = makeDingUrl(dingGain()); dingEl.src = dingUrl; }
+async function buildDing() {
+  const t = await loadTone(curTone()); if (!dingEl) return;
+  if (dingUrl) URL.revokeObjectURL(dingUrl); dingUrl = wavUrl(t, dingGain()); dingEl.src = dingUrl;
+}
 function unlockDing() {
   if (dingEl || state.settings.sound === false) return;
-  try { dingUrl = makeDingUrl(dingGain()); dingEl = new Audio(dingUrl); dingEl.preload = 'auto'; dingEl.volume = 0; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; dingEl.volume = 1; }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
+  try { dingUrl = wavUrl(synthDing(), 0); dingEl = new Audio(dingUrl); dingEl.preload = 'auto'; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; buildDing(); }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
 }
 document.addEventListener('touchend', unlockDing, {once: true, passive: true});
 document.addEventListener('click', unlockDing, {once: true});
-function playDing() { try { if (dingEl && state.settings.sound !== false && !(+state.settings.vol === 0)) { dingEl.currentTime = 0; dingEl.volume = 1; dingEl.play().catch(() => {}); } } catch (e) {} }
+function playDing() { try { if (dingEl && state.settings.sound !== false && dingGain() > 0) { dingEl.currentTime = 0; dingEl.play().catch(() => {}); } } catch (e) {} }
+async function previewDing() { if (!dingEl) { unlockDing(); return; } await buildDing(); playDing(); }
 function tickAll() {
   const a = state.active, now = Date.now();
   const e = $('elapsed'); if (e && a) e.textContent = clock((now - Date.parse(a.start)) / 1000);
@@ -1262,7 +1294,8 @@ const A = {
   unit(d) { state.settings.unit = d.u; save(); render(); },
   restdef(d) { state.settings.rest = +d.s; save(); render(); },
   goal(d) { state.settings.goal = +d.n; save(); render(); },
-  sound(d) { state.settings.sound = d.v === '1'; save(); render(); if (state.settings.sound) { if (dingEl) { buildDing(); playDing(); } else unlockDing(); } },
+  sound(d) { state.settings.sound = d.v === '1'; save(); render(); if (state.settings.sound) previewDing(); },
+  tone(d) { if (!TONES[d.v]) return; state.settings.tone = d.v; save(); render(); previewDing(); },
   rm() { setSheet({t:'rm', w:'', r:''}); },
   plates() { setSheet({t:'plates', w:'', bar:U() === 'kg' ? '20' : '45'}); },
   csvexp() { setSheet({t:'text', txt:csvOut()}); },
@@ -1327,7 +1360,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset && el.dataset.f === 'sh' && ui.sheet) ui.sheet[el.dataset.k] = el.value;
-  if (el.dataset && el.dataset.f === 'vol') { state.settings.vol = +el.value; save(); if (dingEl) { buildDing(); playDing(); } else unlockDing(); }
+  if (el.dataset && el.dataset.f === 'vol') { state.settings.vol = +el.value; save(); previewDing(); }
 });
 
 loadLocal(); seed(); save(); render(); initCloud();
