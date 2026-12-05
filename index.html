@@ -179,6 +179,8 @@ input,textarea,select{font:inherit;color:inherit}
 .opt.danger{color:var(--bad)}
 .msg{color:var(--muted);margin:0 0 12px}
 .sfoot{display:grid;gap:8px;margin-top:12px}
+#sheet:has(#plist){display:flex;flex-direction:column;height:88%;overflow:hidden}
+#sheet:has(#plist) #plist{flex:1;min-height:0;height:auto}
 #plist{height:44vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin:8px 0}
 .prow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
 .prow:last-child{border-bottom:0}
