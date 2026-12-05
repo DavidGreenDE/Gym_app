@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 d';
+const APP_VERSION = '2026-12-06 e';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -1279,6 +1279,19 @@ try {
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) reload(); });
     navigator.serviceWorker.addEventListener('message', ev => { if (ev.data === 'updated') reload(); });
     navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
+    let lastCheck = 0;
+    const checkVer = () => {
+      if (Date.now() - lastCheck < 30000) return; lastCheck = Date.now();
+      fetch('index.html', {cache: 'no-store'}).then(r => r.text()).then(t => {
+        const m = /APP_VERSION = '([^']+)'/.exec(t);
+        if (!m || m[1] === APP_VERSION || state.active) return;
+        let last = 0; try { last = +sessionStorage.getItem('vchk') || 0; sessionStorage.setItem('vchk', Date.now()); } catch (e) {}
+        if (Date.now() - last < 60000) return;
+        return caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => location.reload());
+      }).catch(() => {});
+    };
+    checkVer();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
   }
 } catch (e) {}
 })();

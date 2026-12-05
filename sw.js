@@ -1,5 +1,5 @@
 // Offline-Cache für Gym Log. Bei Änderungen an den Dateien die Versionsnummer erhöhen.
-const CACHE = 'gym-log-v15';
+const CACHE = 'gym-log-v17';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-700.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
@@ -17,10 +17,10 @@ self.addEventListener('fetch', e => {
   let finish; e.waitUntil(new Promise(r => { finish = r; }));
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(req);
-    const net = fetch(req, {cache: 'no-cache'}).then(async res => {
+    const net = fetch(req.url, {cache: 'no-cache'}).then(async res => {
       if (res.ok) {
         const old = hit ? await hit.clone().text() : null;
-        c.put(req, res.clone());
+        await c.put(req, res.clone());
         if (old !== null && req.mode === 'navigate' && old !== await res.clone().text()) {
           const cl = await self.clients.matchAll();
           cl.forEach(x => x.postMessage('updated'));
