@@ -1257,7 +1257,9 @@ loadLocal(); seed(); save(); render(); initCloud();
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     const had = !!navigator.serviceWorker.controller; let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !state.active) { reloaded = true; location.reload(); } });
+    const reload = () => { if (!reloaded && !state.active) { reloaded = true; location.reload(); } };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) reload(); });
+    navigator.serviceWorker.addEventListener('message', ev => { if (ev.data === 'updated') reload(); });
     navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
   }
 } catch (e) {}
