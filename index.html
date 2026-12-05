@@ -666,7 +666,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-06 i';
+const APP_VERSION = '2026-12-06 j';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -952,11 +952,28 @@ function platesHTML(sh) {
 
 /* ---------- Timer ---------- */
 function startRest(sec) { rest = {end:Date.now() + sec * 1000, total:sec}; restFlash = 0; tickAll(); }
+// Leiser Ding-Ton beim Pausenende (HTML-Audio, damit er auch im iOS-Stummmodus nicht komplett wegfällt; Entsperren per erster Berührung).
+let dingEl = null;
+function makeDingUrl() {
+  const sr = 22050, n = Math.floor(sr * 0.6), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr, env = Math.min(1, t / 0.005) * Math.exp(-t * 7); v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 1175 * t) * env * 9000 + Math.sin(2 * Math.PI * 1760 * t) * env * 3000, true); }
+  return URL.createObjectURL(new Blob([buf], {type: 'audio/wav'}));
+}
+function unlockDing() {
+  if (dingEl) return;
+  try { dingEl = new Audio(makeDingUrl()); dingEl.preload = 'auto'; dingEl.volume = 0; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; dingEl.volume = 0.45; }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
+}
+document.addEventListener('touchend', unlockDing, {once: true, passive: true});
+document.addEventListener('click', unlockDing, {once: true});
+function playDing() { try { if (dingEl) { dingEl.currentTime = 0; dingEl.volume = 0.45; dingEl.play().catch(() => {}); } } catch (e) {} }
 function tickAll() {
   const a = state.active, now = Date.now();
   const e = $('elapsed'); if (e && a) e.textContent = clock((now - Date.parse(a.start)) / 1000);
   const me = $('minie'); if (me && a) me.textContent = clock((now - Date.parse(a.start)) / 1000);
-  if (rest && rest.end - now <= 0) { rest = null; restFlash = now + 3000; try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (x) {} }
+  if (rest && rest.end - now <= 0) { rest = null; restFlash = now + 3000; playDing(); try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (x) {} }
   const bar = $('restbar');
   if (bar) {
     if (rest) { bar.hidden = false; $('rtime').textContent = clock((rest.end - now) / 1000); $('rbar').style.width = Math.max(0, (rest.end - now) / (rest.total * 1000) * 100) + '%'; }
