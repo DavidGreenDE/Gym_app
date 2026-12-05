@@ -1,5 +1,5 @@
 // Offline-Cache für Gym Log. Bei Änderungen an den Dateien die Versionsnummer erhöhen.
-const CACHE = 'gym-log-v17';
+const CACHE = 'gym-log-v19';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-700.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
@@ -13,6 +13,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const ok = url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!ok) return;
+  // Ausdrückliche Update-Prüfungen der Seite (no-store/reload) immer direkt ans Netz.
+  if (req.cache === 'no-store' || req.cache === 'reload') return;
   // Sofort aus dem Cache starten, im Hintergrund aktualisieren; bei neuer Version Seite informieren.
   let finish; e.waitUntil(new Promise(r => { finish = r; }));
   e.respondWith(caches.open(CACHE).then(async c => {
