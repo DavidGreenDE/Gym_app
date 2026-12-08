@@ -132,6 +132,7 @@ input,textarea,select{font:inherit;color:inherit}
 .setrow select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 
 /* Vollbild-Ansichten */
+@media (orientation:landscape) and (max-height:500px){body::after{content:'Bitte das Handy hochkant halten';position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--muted);font:600 18px var(--font-b);text-align:center;padding:20px}}
 #scr{overflow-anchor:none;position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sw{max-width:600px;margin:0 auto;padding:0 14px 170px}
 .shead{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
@@ -682,7 +683,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-08 b';
+const APP_VERSION = '2026-12-08 c';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
