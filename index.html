@@ -682,7 +682,7 @@ function weeklyCounts() {
 }
 function weekNow() { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return state.workouts.filter(w => Date.parse(w.start) >= m.getTime()).length; }
 function measVal(k, v) { const d = MEAS.find(x => x.k === k); return d.u === 'w' ? fmtW(v) + ' ' + U() : num(v, 1) + ' ' + d.u; }
-const APP_VERSION = '2026-12-08 a';
+const APP_VERSION = '2026-12-08 b';
 function tabProf() {
   const ws = state.workouts;
   const tot = ws.reduce((a, w) => { const s = wkStats(w); a.v += s.vol; a.t += w.dur || 0; a.r += s.reps; return a; }, {v:0, t:0, r:0});
@@ -1015,6 +1015,7 @@ async function buildDing() {
   const t = await loadTone(curTone()); if (!dingEl) return;
   if (dingUrl) URL.revokeObjectURL(dingUrl); dingUrl = wavUrl(t, dingGain()); dingEl.src = dingUrl;
 }
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
 function unlockDing() {
   if (dingEl || state.settings.sound === false) return;
   try { dingUrl = wavUrl(synthDing(), 0); dingEl = new Audio(dingUrl); dingEl.preload = 'auto'; const p = dingEl.play(); if (p && p.then) p.then(() => { dingEl.pause(); dingEl.currentTime = 0; buildDing(); }).catch(() => { dingEl = null; }); } catch (e) { dingEl = null; }
